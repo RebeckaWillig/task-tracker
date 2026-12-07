@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "A task management application built with TypeScript",
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "tsc",
     "start": "node dist/main.js",
