@@ -73,3 +73,20 @@ Time used: ${timeUsedPercentage}%
 ================================`
 )
 
+
+// Warning messages
+if (!isCompleted) {
+  if (priority === 3) {
+    console.log("Warning: This task has high priority!")
+  }
+  if (estimatedMinutes === spentMinutes) {
+    console.log("Warning: No estimated time remaining!")
+  } else if (exceededMinutes > 0) {
+    console.log("Warning: Estimated time exceeded!")
+  }
+} else {
+  console.log("Great job! This task is completed.")
+}
+
+
+
