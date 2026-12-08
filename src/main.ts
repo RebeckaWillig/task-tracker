@@ -40,7 +40,15 @@ switch (priority) {
 
 
 // Task status
-let status = isCompleted ? "Completed" : "Not completed";
+let status: string;
+
+if (isCompleted) {
+  status = "Completed";
+} else if (spentMinutes > 0) {
+  status = "In progress";
+} else {
+  status = "Not started";
+}
 
 
 // Task title and description
