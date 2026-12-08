@@ -1,9 +1,3 @@
-// Start message
-console.log("Welcome to Task Tracker!");
-console.log("Version 1.0.0");
-console.log("Application started");
-
-
 // Task information
 const appName = "Task Tracker";
 const appVersion = "1.0.0";
@@ -24,12 +18,7 @@ if (remainingMinutes < 0) {
   remainingMinutes = 0;
 }
 
-console.log(remainingMinutes);
-console.log(exceededMinutes);
-
-
 let timeUsedPercentage = (spentMinutes / estimatedMinutes) * 100;
-console.log(timeUsedPercentage);
 
 
 // Task priority
@@ -49,20 +38,38 @@ switch (priority) {
     break;
 }
 
-console.log(priorityLabel);
-
 
 // Task status
 let status = isCompleted ? "Completed" : "Not completed";
-
-console.log(status)
 
 
 // Task title and description
 let title = taskTitle || "Untitled task";
 let description = taskDescription || "No description provided";
 
-console.log(title);
-console.log(description);
 
+// Print task information
+console.log(
+`================================
+  Task Tracker – Version 1.0.0
+================================
+
+Title: ${taskTitle}
+Description: ${taskDescription}
+
+Priority: ${priorityLabel}
+Status: ${status}
+
+--------------------------------
+Time information
+--------------------------------
+
+Estimated time: ${estimatedMinutes} minutes
+Spent time: ${spentMinutes} minutes
+Remaining time: ${remainingMinutes} minutes
+Exceeded time: ${exceededMinutes} minutes
+Time used: ${timeUsedPercentage}%
+
+================================`
+)
 
