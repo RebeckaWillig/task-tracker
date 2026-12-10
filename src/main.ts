@@ -117,7 +117,9 @@ const tasks: string[] = [
 // ========================================
 
 function taskExists(title: string): boolean {
-  return tasks.includes(title);
+  return tasks.some(
+    (task) => task.toLowerCase === title.toLowerCase
+  );
 }
 
 
@@ -209,6 +211,32 @@ function clearTasks(): void {
 }
 
 
+function getTaskTitles(taskList: string[] = tasks): string[] {
+  return taskList.map(
+    (task => task.toUpperCase())
+  );
+}
+
+
+function getTaskTitleLengths(taskList: string[] = tasks): number[] {
+  return taskList.map(
+    (task) => task.length
+  );
+}
+
+
+function hasLongTasks(taskLength: number, taskList: string[] = tasks): boolean {
+  return taskList.some(
+    (task) => task.length > taskLength
+  );
+}
+
+
+function getTotalCharacters(taskList: string[] = tasks): number {
+  return taskList.reduce(
+    (sum, task) => sum + task.length, 0
+  );
+}
 
 
 // ========================================
@@ -216,4 +244,10 @@ function clearTasks(): void {
 // ========================================
 
 
+console.log(getTaskTitles());
+console.log(getTaskTitleLengths());
+console.log(hasLongTasks(17));
+console.log(getTotalCharacters());
 
+addTask("LEARN TYPESCRIPT");
+console.log(tasks);
