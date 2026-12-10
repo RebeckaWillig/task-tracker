@@ -98,73 +98,122 @@
 
 
 
-// Array of tasks
-const tasks: string[] = ["Learn TypeScript", "Practice CSS", "Learn Git", "Update portfolio", "Read documentation"];
+// ========================================
+// GLOBAL VARIABLES
+// ========================================
+
+const tasks: string[] = [
+  "Learn TypeScript",
+  "Practice CSS",
+  "Learn Git",
+  "Update portfolio",
+  "Read documentation"
+];
 
 
-// Add task
-const newTask = "Learn React";
 
-if (!tasks.includes(newTask)) {
-  tasks.push(newTask);
-  console.log(`Task added: ${newTask}`);
-} else {
-  console.log("Task already exists!");
+// ========================================
+// FUNCTIONS
+// ========================================
+
+function taskExists(title: string): boolean {
+  return tasks.includes(title);
 }
 
 
-// Remove task
-const taskToRemove = "Practice CSS";
-const indexOfTaskToRemove = tasks.indexOf(taskToRemove);
+function addTask(title: string): void {
+  const trimmedTitle = title.trim();
 
-if (indexOfTaskToRemove !== -1) {
-  tasks.splice(indexOfTaskToRemove, 1);
-  console.log(`Task removed: ${taskToRemove}`);
-} else {
-  console.log("Task not found!");
+  if (trimmedTitle === "") {
+    console.log("Task title cannot be empty!");
+    return;
+  }
+
+  if (taskExists(trimmedTitle)) {
+    console.log("Task already exists!");
+    return;
+  }
+
+  tasks.push(trimmedTitle);
+  console.log(`Task added: ${trimmedTitle}`);
 }
 
 
-// Search for task
-const searchTask = "Learn Git";
+function removeTask(title: string): void {
+  const index = tasks.indexOf(title);
+  
+  if (index === -1) {
+    console.log("Task not found!");
+    return;
+  }
 
-console.log(`Search: ${searchTask}`);
-if (tasks.includes(searchTask)) {
-  console.log("Result: Task found!")
-} else {
-  console.log("Result: Task not found!")
+  tasks.splice(index, 1);
+  console.log(`Task removed: ${title}`);
 }
 
 
-
-// Print all tasks
-console.log(
-`================================
+function displayTasks(taskList: string[] = tasks): void {
+  console.log(
+`
+================================
           TASK TRACKER
 ================================
 `
-)
+  );
 
-if (tasks.length !== 0) {
-  for (let i = 0; i < tasks.length; i++) {
-    console.log(`${i + 1}. ${tasks[i]}`);
+  if (taskList.length === 0) {
+    console.log("No tasks available.")
+  } else {
+    taskList.forEach((task, index) => {
+      console.log(`${index + 1}. ${task}`);
+    });
   }
-} else {
-  console.log("No tasks available.")
-}
 
-console.log(
+  console.log(
 `
 --------------------------------
-Total tasks: ${tasks.length}
+Total tasks: ${getTaskCount(taskList)}
 ================================
 `
-)
+  );
+}
 
 
-// Create backup
-const backupTasks = [...tasks];
-backupTasks.push("Learn Python")
+function getTaskCount(taskList: string[] = tasks): number {
+  return taskList.length;
+}
 
-console.log(tasks);
-console.log(backupTasks);
+
+function searchTasks(query: string): string[] {
+  const searchQuery = query.toLowerCase();
+
+  return tasks.filter(
+    (task) => task.toLocaleLowerCase().includes(searchQuery)
+  );
+}
+
+
+function getSortedTasks(): string[] {
+  return tasks.toSorted();
+}
+
+
+function getBackup(): string[] {
+  return [...tasks];
+}
+
+
+function clearTasks(): void {
+  tasks.splice(0, tasks.length);
+  console.log("All tasks removed!")
+}
+
+
+
+
+// ========================================
+// APPLICATION
+// ========================================
+
+
+
