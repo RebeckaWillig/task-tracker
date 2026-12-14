@@ -2,16 +2,22 @@
 // Types
 // ========================================
 
-type Task = {
+type Priority = "low" | "medium" | "high";
+
+
+type TaskStatus = "todo" | "in-progress" | "completed";
+
+
+interface Task {
   id: string;
   title: string;
   description?: string;
-  priority: number;
-  isCompleted: boolean;
+  priority: Priority;
+  status: TaskStatus;
   estimatedMinutes: number;
   spentMinutes: number;
   createdAt: string;
-};
+}
 
 
 
@@ -27,14 +33,9 @@ const tasks: Task[] = [];
 // Functions
 // ========================================
 
-function validateTask(trimmedTitle: string, priority: number, estimatedMinutes: number): boolean {
+function validateTask(trimmedTitle: string, estimatedMinutes: number): boolean {
   if (trimmedTitle === "") {
     console.log("Task title cannot be empty!");
-    return false;
-  }
-
-  if (![1, 2, 3].includes(priority)) {
-    console.log("Priority must be 1, 2 or 3!");
     return false;
   }
 
@@ -47,21 +48,21 @@ function validateTask(trimmedTitle: string, priority: number, estimatedMinutes: 
 }
 
 
-function addTask(title: string, priority: number, estimatedMinutes: number, description?: string): Task | undefined {
+function addTask(title: string, priority: Priority, estimatedMinutes: number, description?: string): Task | undefined {
   const trimmedTitle = title.trim();
 
-  if (!validateTask(trimmedTitle, priority, estimatedMinutes)) {
+  if (!validateTask(trimmedTitle, estimatedMinutes)) {
     return undefined;
   }
 
   const task: Task = {
     id: crypto.randomUUID(),
     title: trimmedTitle,
-    description: description?.trim() || "No description provided",
+    description: description?.trim() || undefined,
     priority,
+    status: "todo",
     estimatedMinutes,
     spentMinutes: 0,
-    isCompleted: false,
     createdAt: new Date().toISOString()
   };
 
@@ -81,7 +82,7 @@ function getTaskById(id: string): Task | undefined {
 }
 
 
-function updateTask(id: string, title: string, priority: number, estimatedMinutes: number, description?: string): void {
+function updateTask(id: string, title: string, priority: Priority, estimatedMinutes: number, description?: string): void {
   const task = getTaskById(id);
 
   if (!task) {
@@ -91,12 +92,12 @@ function updateTask(id: string, title: string, priority: number, estimatedMinute
 
   const trimmedTitle = title;
 
-  if (!validateTask(trimmedTitle, priority, estimatedMinutes)) {
+  if (!validateTask(trimmedTitle, estimatedMinutes)) {
     return;
   }
 
   task.title = trimmedTitle;
-  task.description = description?.trim() || "No description provided";
+  task.description = description?.trim() || undefined;
   task.priority = priority;
   task.estimatedMinutes = estimatedMinutes;
 
@@ -104,7 +105,7 @@ function updateTask(id: string, title: string, priority: number, estimatedMinute
 }
 
 
-function completeTask(id: string): void {
+function updateTaskStatus(id: string, status: TaskStatus): void {
   const task = getTaskById(id);
 
   if (!task) {
@@ -112,21 +113,8 @@ function completeTask(id: string): void {
     return;
   }
 
-  task.isCompleted = true;
-  console.log(`Task completed: ${task.title}`);
-}
-
-
-function reopenTask(id: string): void {
-  const task = getTaskById(id);
-
-  if (!task) {
-    console.log("Task not found");
-    return;
-  }
-
-  task.isCompleted = false;
-  console.log(`Task reopened: ${task.title}`);
+  task.status = status;
+  console.log(`Task set to ${status}: ${task.title}`);
 }
 
 
@@ -171,16 +159,28 @@ function searchTasks(query: string): Task[] {
 }
 
 
-function getCompletedTasks(): Task[] {
+function getTasksByStatus(status: TaskStatus): Task[] {
   return tasks.filter(
-    (task) => task.isCompleted
+    (task) => task.status === status
   );
+}
+
+
+function getCompletedTasks(): Task[] {
+  return getTasksByStatus("completed")
 }
 
 
 function getPendingTasks(): Task[] {
   return tasks.filter(
-    (task) => !task.isCompleted
+    (task) => task.status !== "completed"
+  );
+}
+
+
+function getTasksByPriority(priority: Priority): Task[] {
+  return tasks.filter(
+    (task) => task.priority === priority
   );
 }
 
@@ -192,13 +192,13 @@ function getSortedTasks(): Task[] {
 }
 
 
-function getPriorityLabel(priority: number): string {
+function getPriorityLabel(priority: Priority): string {
   switch (priority) {
-    case 1:
+    case "low":
       return "Low";
-    case 2:
+    case "medium":
       return "Medium";
-    case 3:
+    case "high":
       return "High";
     default:
       return "Unknown";
@@ -206,8 +206,17 @@ function getPriorityLabel(priority: number): string {
 }
 
 
-function getStatusLabel(isCompleted: boolean): string {
-  return isCompleted ? "Completed" : "Not completed";
+function getStatusLabel(status: TaskStatus): string {
+  switch (status) {
+    case "todo":
+      return "To do";
+    case "in-progress":
+      return "In progress";
+    case "completed":
+      return "Completed";
+    default:
+      return "Unknown";
+  }
 }
 
 
@@ -228,9 +237,9 @@ function displayTask(task: Task, index: number): void {
   console.log(
 `${index}. ${task.title}
 --------------------------------
-Description: ${task.description}
+Description: ${task.description ?? "No description provided"}
 Priority: ${getPriorityLabel(task.priority)}
-Status: ${getStatusLabel(task.isCompleted)}
+Status: ${getStatusLabel(task.status)}
 Estimated time: ${task.estimatedMinutes} minutes
 Spent time: ${task.spentMinutes} minutes
 Remaining time: ${remainingMinutes} minutes`
@@ -275,8 +284,9 @@ Total tasks: ${getTaskCount(taskList)}
 
 function displayStatistics(): void {
   const totalTasks = getTaskCount();
+  const todoTasks = getTasksByStatus("todo").length;
+  const inProgressTasks = getTasksByStatus("in-progress").length;
   const completedTasks = getCompletedTasks().length;
-  const pendingTasks = totalTasks - completedTasks;
   const completionRate = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
 
   console.log(
@@ -286,8 +296,11 @@ function displayStatistics(): void {
 ================================
 
 Total tasks: ${totalTasks}
+
+To do: ${todoTasks}
+In progress: ${inProgressTasks}
 Completed: ${completedTasks}
-Pending: ${pendingTasks}
+
 Completion rate: ${completionRate}%
 
 ================================`
@@ -305,39 +318,44 @@ function getBackup(): Task[] {
 // Application
 // ========================================
 
+// Test statistics with no tasks
+console.log("\n--- Empty application ---");
+
+displayStatistics();
+
 // Create tasks
 console.log("\n--- Create tasks ---");
 
 const firstTask = addTask(
     "Learn TypeScript",
-    3,
+    "high",
     60,
     "Practice TypeScript fundamentals"
 );
 
 const secondTask = addTask(
     "Practice CSS",
-    2,
+    "medium",
     45,
     "Practice CSS layouts"
 );
 
 const thirdTask = addTask(
     "Learn Git",
-    1,
+    "low",
     30
 );
 
 const fourthTask = addTask(
     "Update portfolio",
-    2,
+    "medium",
     120,
     "Add recent projects to portfolio"
 );
 
 const fifthTask = addTask(
     "Read documentation",
-    1,
+    "low",
     30
 );
 
@@ -360,7 +378,7 @@ if (secondTask) {
     updateTask(
         secondTask.id,
         "Practice modern CSS",
-        3,
+        "high",
         90,
         "Practice Flexbox and Grid"
     );
@@ -382,26 +400,25 @@ if (thirdTask) {
     addSpentTime(thirdTask.id, 15);
 }
 
-// Complete tasks
-console.log("\n--- Complete tasks ---");
+// Update task statuses
+console.log("\n--- Update task statuses ---");
 
 if (firstTask) {
-    completeTask(firstTask.id);
+    updateTaskStatus(firstTask.id, "in-progress");
+    updateTaskStatus(firstTask.id, "completed");
+}
+
+if (secondTask) {
+    updateTaskStatus(secondTask.id, "in-progress");
 }
 
 if (thirdTask) {
-    completeTask(thirdTask.id);
+    updateTaskStatus(thirdTask.id, "in-progress");
+    updateTaskStatus(thirdTask.id, "todo");
 }
 
 if (fourthTask) {
-    completeTask(fourthTask.id);
-}
-
-// Reopen a task
-console.log("\n--- Reopen task ---");
-
-if (thirdTask) {
-    reopenTask(thirdTask.id);
+    updateTaskStatus(fourthTask.id, "completed");
 }
 
 // Remove a task
@@ -431,12 +448,19 @@ console.log("\n--- Search results: Python ---");
 
 displayTasks(searchTasks("Python"));
 
-// Display completed tasks
+// Display tasks by status
+console.log("\n--- To do tasks ---");
+
+displayTasks(getTasksByStatus("todo"));
+
+console.log("\n--- In progress tasks ---");
+
+displayTasks(getTasksByStatus("in-progress"));
+
 console.log("\n--- Completed tasks ---");
 
 displayTasks(getCompletedTasks());
 
-// Display pending tasks
 console.log("\n--- Pending tasks ---");
 
 displayTasks(getPendingTasks());
@@ -465,7 +489,8 @@ const backupTask = backupTasks[0];
 
 if (backupTask) {
     backupTask.title = "Modified backup task";
-    backupTask.priority = 1;
+    backupTask.priority = "low";
+    backupTask.status = "todo";
 }
 
 console.log("Original tasks:");
@@ -477,20 +502,18 @@ console.log(backupTasks);
 // Test invalid task information
 console.log("\n--- Test invalid task information ---");
 
-addTask("", 2, 30);
-addTask("   ", 2, 30);
-addTask("Invalid priority", 5, 30);
-addTask("Invalid estimated time", 2, -10);
-addTask("Zero estimated time", 2, 0);
-addTask("Invalid number", 2, NaN);
+addTask("", "medium", 30);
+addTask("   ", "medium", 30);
+addTask("Invalid estimated time", "medium", -10);
+addTask("Zero estimated time", "medium", 0);
+addTask("Invalid number", "medium", NaN);
 
 // Test invalid updates
 console.log("\n--- Test invalid updates ---");
 
 if (firstTask) {
-    updateTask(firstTask.id, "", 3, 60);
-    updateTask(firstTask.id, "Invalid update", 8, 60);
-    updateTask(firstTask.id, "Invalid update", 3, -20);
+    updateTask(firstTask.id, "", "high", 60);
+    updateTask(firstTask.id, "Invalid update", "high", -20);
 }
 
 // Test invalid spent time
@@ -507,9 +530,8 @@ console.log("\n--- Test invalid IDs ---");
 
 console.log(getTaskById("invalid-id"));
 
-updateTask("invalid-id", "Unknown task", 2, 30);
-completeTask("invalid-id");
-reopenTask("invalid-id");
+updateTask("invalid-id", "Unknown task", "medium", 30);
+updateTaskStatus("invalid-id", "completed");
 addSpentTime("invalid-id", 20);
 removeTask("invalid-id");
 
