@@ -105,16 +105,25 @@ function updateTask(id: string, title: string, priority: Priority, estimatedMinu
 }
 
 
+function updateTaskPriority(id: string, priority: Priority): void {
+  const task = getTaskById(id);
+
+  if (!task) {
+    return;
+  }
+
+  task.priority = priority;
+}
+
+
 function updateTaskStatus(id: string, status: TaskStatus): void {
   const task = getTaskById(id);
 
   if (!task) {
-    console.log("Task not found");
     return;
   }
 
   task.status = status;
-  console.log(`Task set to ${status}: ${task.title}`);
 }
 
 
@@ -132,7 +141,6 @@ function addSpentTime(id: string, minutes: number): void {
   }
 
   task.spentMinutes += minutes;
-  console.log(`Added ${minutes} minutes to task: ${task.title}`);
 }
 
 
@@ -140,13 +148,11 @@ function removeTask(id: string): void {
   const index = tasks.findIndex((task) => task.id === id);
 
   if (index === -1) {
-    console.log("Task not found");
     return;
   }
 
   const removedTask = tasks[index];
   tasks.splice(index, 1);
-  console.log(`Task removed: ${removedTask.title}`);
 }
 
 
@@ -235,6 +241,7 @@ function createTaskCard(task: Task): HTMLLIElement {
   taskCard.classList.add("task-card");
   taskCard.dataset.taskId = task.id;
 
+  // Header
   const header = document.createElement("div");
   header.classList.add("task-header");
 
@@ -251,6 +258,7 @@ function createTaskCard(task: Task): HTMLLIElement {
   header.append(content);
   taskCard.append(header);
 
+  // Meta
   const meta = document.createElement("div");
   meta.classList.add("task-meta");
   
@@ -265,6 +273,7 @@ function createTaskCard(task: Task): HTMLLIElement {
   meta.append(priority, status);
   taskCard.append(meta);
 
+  // Time
   const time = document.createElement("div");
   time.classList.add("task-time");
 
@@ -297,15 +306,156 @@ function createTaskCard(task: Task): HTMLLIElement {
 
   taskCard.append(time);
 
+  // Date
   const date = document.createElement("p");
   date.classList.add("task-date");
   date.textContent = `Created: ${new Date(task.createdAt).toLocaleDateString("sv-SE")}`;
 
   taskCard.append(date);
+
+  // Actions
+  const actions = document.createElement("div");
+  actions.classList.add("task-actions");
+
+  // -priority select-
+  const prioritySelect = document.createElement("select");
+  prioritySelect.setAttribute("aria-label", `Change priority for ${task.title}`);
+
+  const priorities: Priority[] = ["low", "medium", "high"];
+  priorities.forEach((priority) => {
+    const option = document.createElement("option");
+    option.value = priority;
+    option.textContent = getPriorityLabel(priority);
+    prioritySelect.append(option);
+  });
+
+  prioritySelect.value = task.priority;
+  prioritySelect.addEventListener("change", () => {
+    const newPriority = prioritySelect.value;
+    if (newPriority === "low" || newPriority === "medium" ||newPriority === "high") {
+      updateTaskPriority(task.id, newPriority);
+      renderApp();
+    }
+  });
+
+  // -status select-
+  const statusSelect = document.createElement("select");
+  statusSelect.setAttribute("aria-label", `Change status for ${task.title}`);
+
+  const statuses: TaskStatus[] = ["todo", "in-progress", "completed"];
+  statuses.forEach((status) => {
+    const option = document.createElement("option");
+    option.value = status;
+    option.textContent = getStatusLabel(status);
+    statusSelect.append(option);
+  });
+
+  statusSelect.value = task.status;
+  statusSelect.addEventListener("change", () => {
+    const newStatus = statusSelect.value;
+    if (newStatus === "todo" || newStatus === "in-progress" ||newStatus === "completed") {
+      updateTaskStatus(task.id, newStatus);
+      renderApp();
+    }
+  });
+
+  // -add time button-
+  const addTimeButton = document.createElement("button");
+  addTimeButton.type = "button";
+  addTimeButton.textContent = "+15 min";
+  addTimeButton.classList.add("button");
+  addTimeButton.addEventListener("click", () => {
+    addSpentTime(task.id, 15);
+    renderApp();
+  });
+
+  // -delete button-
+  const deleteButton = document.createElement("button");
+  deleteButton.type = "button";
+  deleteButton.textContent = "Delete";
+  deleteButton.classList.add("button", "button-danger");
+  deleteButton.addEventListener("click", () => {
+    if (confirm(`Are you sure you want to delete ${task.title}?`)) {
+      removeTask(task.id);
+      renderApp();
+    }
+  });
+
+  actions.append(prioritySelect, statusSelect, addTimeButton, deleteButton);
+  taskCard.append(actions);
   
   return taskCard;
 }
 
+
+function getVisibleTasks(): Task[] {
+  const searchInput = document.querySelector<HTMLInputElement>("#task-search");
+  const statusFilter = document.querySelector<HTMLSelectElement>("#status-filter");
+  const priorityFilter = document.querySelector<HTMLSelectElement>("#priority-filter");
+
+  const query = searchInput?.value ?? "";
+  const status = statusFilter?.value ?? "";
+  const priority = priorityFilter?.value ?? "";
+
+  let visibleTasks = searchTasks(query);
+
+  if (status !== "all") {
+    visibleTasks = visibleTasks.filter((task) => task.status === status);
+  }
+
+  if (priority !== "all") {
+    visibleTasks = visibleTasks.filter((task) => task.priority === priority);
+  }
+
+  return visibleTasks;
+}
+
+
+function getOrderedTasks(taskList: Task[] = tasks): Task[] {
+  const sortOrder = document.querySelector<HTMLSelectElement>("#sort-order");
+
+  const order = sortOrder?.value ?? "";
+
+  if (order === "title") {
+    return taskList.toSorted(
+      (a, b) => a.title.localeCompare(b.title)
+    );
+  }
+
+  return taskList;
+}
+
+
+function resetFilters(): void {
+  const searchInput = document.querySelector<HTMLInputElement>("#task-search");
+  const statusFilter = document.querySelector<HTMLSelectElement>("#status-filter");
+  const priorityFilter = document.querySelector<HTMLSelectElement>("#priority-filter");
+  const sortOrder = document.querySelector<HTMLSelectElement>("#sort-order");
+
+  if (searchInput){
+    searchInput.value = "";
+  }
+
+  if (statusFilter){
+    statusFilter.value = "all";
+  }
+
+  if (priorityFilter){
+    priorityFilter.value = "all";
+  }
+
+  if (sortOrder){
+    sortOrder.value = "default";
+  }
+  
+  renderApp();
+}
+
+
+
+// ========================================
+// Rendering
+// ========================================
 
 function renderTasks(taskList: Task[] = tasks): void {
   const taskListElement = document.querySelector("#task-list");
@@ -324,6 +474,7 @@ function renderTasks(taskList: Task[] = tasks): void {
   taskListElement.replaceChildren();
 
   emptyState.hidden = taskList.length !== 0;
+  emptyState.textContent = tasks.length > 0 ? "No tasks match your search or filters." : "No tasks available.";
 
   taskList.forEach((task) => {
     const taskCard = createTaskCard(task);
@@ -363,6 +514,50 @@ function renderStatistics(): void {
 }
 
 
+function renderApp(): void {
+  renderTasks(getOrderedTasks(getVisibleTasks()));
+  renderStatistics();
+}
+
+
+
+// ========================================
+// Event handling
+// ========================================
+
+function setElementListener<T extends HTMLInputElement | HTMLSelectElement>(selector: string, listener: "input" | "change"): void {
+  const element = document.querySelector<T>(selector);
+
+  if (element) {
+    element.disabled = false;
+    element.addEventListener(listener, renderApp);
+  }
+}
+
+function initializeEvents(): void {
+  setElementListener<HTMLInputElement>("#task-search", "input");
+  setElementListener<HTMLSelectElement>("#status-filter", "change");
+  setElementListener<HTMLSelectElement>("#priority-filter", "change");
+  setElementListener<HTMLSelectElement>("#sort-order", "change");
+}
+
+
+function initializeResetButton(): void {
+  const resetButton = document.createElement("button");
+  resetButton.type = "button";
+  resetButton.textContent = "Reset filters";
+  resetButton.classList.add("button");
+  resetButton.addEventListener("click", () => {
+    resetFilters();
+    renderApp();
+  });
+
+  const toolbar = document.querySelector(".toolbar");
+  toolbar?.append(resetButton);
+}
+
+
+
 // ========================================
 // Application
 // ========================================
@@ -392,12 +587,14 @@ const fourthTask = addTask(
 
 if (secondTask) {
     updateTaskStatus(secondTask.id, "in-progress");
-    addSpentTime(secondTask.id, 100);
+    addSpentTime(secondTask.id, 20);
 }
 
 if (fourthTask) {
     updateTaskStatus(fourthTask.id, "completed");
-}
+} 
 
-renderTasks();
-renderStatistics();
+
+initializeEvents();
+initializeResetButton();
+renderApp();
