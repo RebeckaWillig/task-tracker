@@ -30,7 +30,7 @@ const tasks: Task[] = [];
 
 
 // ========================================
-// Functions
+// Application logic
 // ========================================
 
 function validateTask(trimmedTitle: string, estimatedMinutes: number): boolean {
@@ -191,9 +191,18 @@ function getTasksByPriority(priority: Priority): Task[] {
 }
 
 
-function getSortedTasks(): Task[] {
-  return tasks.toSorted(
+function getSortedTasks(taskList: Task[] = tasks): Task[] {
+  return taskList.toSorted(
     (a, b) => a.title.localeCompare(b.title)
+  );
+}
+
+
+function getTasksSortedByPriority(taskList: Task[] = tasks): Task[] {
+  const priorityOrder: Priority[] = ["high", "medium", "low"];
+
+  return taskList.toSorted(
+    (a, b) => priorityOrder.indexOf(a.priority) - priorityOrder.indexOf(b.priority)
   );
 }
 
@@ -364,6 +373,7 @@ function createTaskCard(task: Task): HTMLLIElement {
   addTimeButton.type = "button";
   addTimeButton.textContent = "+15 min";
   addTimeButton.classList.add("button");
+  addTimeButton.setAttribute("aria-label", `Add 15 minutes to ${task.title}`);
   addTimeButton.addEventListener("click", () => {
     addSpentTime(task.id, 15);
     renderApp();
@@ -392,10 +402,12 @@ function getVisibleTasks(): Task[] {
   const searchInput = document.querySelector<HTMLInputElement>("#task-search");
   const statusFilter = document.querySelector<HTMLSelectElement>("#status-filter");
   const priorityFilter = document.querySelector<HTMLSelectElement>("#priority-filter");
+  const sortOrder = document.querySelector<HTMLSelectElement>("#sort-order");
 
   const query = searchInput?.value ?? "";
-  const status = statusFilter?.value ?? "";
-  const priority = priorityFilter?.value ?? "";
+  const status = statusFilter?.value ?? "all";
+  const priority = priorityFilter?.value ?? "all";
+  const sort = sortOrder?.value ?? "default";
 
   let visibleTasks = searchTasks(query);
 
@@ -407,22 +419,16 @@ function getVisibleTasks(): Task[] {
     visibleTasks = visibleTasks.filter((task) => task.priority === priority);
   }
 
-  return visibleTasks;
-}
-
-
-function getOrderedTasks(taskList: Task[] = tasks): Task[] {
-  const sortOrder = document.querySelector<HTMLSelectElement>("#sort-order");
-
-  const order = sortOrder?.value ?? "";
-
-  if (order === "title") {
-    return taskList.toSorted(
-      (a, b) => a.title.localeCompare(b.title)
-    );
+  switch (sort) {
+    case "title":
+      visibleTasks = getSortedTasks(visibleTasks);
+      break;
+    case "priority":
+      visibleTasks = getTasksSortedByPriority(visibleTasks);
+      break;
   }
 
-  return taskList;
+  return visibleTasks;
 }
 
 
@@ -515,7 +521,7 @@ function renderStatistics(): void {
 
 
 function renderApp(): void {
-  renderTasks(getOrderedTasks(getVisibleTasks()));
+  renderTasks(getVisibleTasks());
   renderStatistics();
 }
 
@@ -545,6 +551,7 @@ function initializeEvents(): void {
 function initializeResetButton(): void {
   const resetButton = document.createElement("button");
   resetButton.type = "button";
+  resetButton.id = "reset-filters";
   resetButton.textContent = "Reset filters";
   resetButton.classList.add("button");
   resetButton.addEventListener("click", () => {
