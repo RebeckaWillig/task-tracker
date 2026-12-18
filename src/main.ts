@@ -28,30 +28,33 @@ interface Task {
 const tasks: Task[] = [];
 
 
+let editingTaskId: string | null = null;
+
+
 
 // ========================================
 // Application logic
 // ========================================
 
-function validateTask(trimmedTitle: string, estimatedMinutes: number): boolean {
+function validateTask(trimmedTitle: string, estimatedMinutes: number): string | null {
   if (trimmedTitle === "") {
-    console.log("Task title cannot be empty!");
-    return false;
+    return "Task title cannot be empty.";
   }
 
-  if (!(Number.isFinite(estimatedMinutes) && estimatedMinutes > 0)) {
-    console.log("Estimated time must be greater than zero!");
-    return false;
+  if (!(Number.isFinite(estimatedMinutes) && estimatedMinutes > 0) && Number.isInteger(estimatedMinutes)) {
+    return "Estimated time must be a positive whole number.";
   }
 
-  return true;
+  return null;
 }
 
 
 function addTask(title: string, priority: Priority, estimatedMinutes: number, description?: string): Task | undefined {
   const trimmedTitle = title.trim();
+  const validationError = validateTask(trimmedTitle, estimatedMinutes);
 
-  if (!validateTask(trimmedTitle, estimatedMinutes)) {
+  if (validationError !== null) {
+    console.log(validationError);
     return undefined;
   }
 
@@ -67,7 +70,6 @@ function addTask(title: string, priority: Priority, estimatedMinutes: number, de
   };
 
   tasks.push(task);
-  console.log(`Task added: ${task.title}`);
   return task;
 }
 
@@ -86,13 +88,14 @@ function updateTask(id: string, title: string, priority: Priority, estimatedMinu
   const task = getTaskById(id);
 
   if (!task) {
-    console.log("Task not found");
     return;
   }
 
-  const trimmedTitle = title;
+  const trimmedTitle = title.trim();
+  const validationError = validateTask(trimmedTitle, estimatedMinutes);
 
-  if (!validateTask(trimmedTitle, estimatedMinutes)) {
+  if (validationError !== null) {
+    console.log(validationError);
     return;
   }
 
@@ -100,19 +103,6 @@ function updateTask(id: string, title: string, priority: Priority, estimatedMinu
   task.description = description?.trim() || undefined;
   task.priority = priority;
   task.estimatedMinutes = estimatedMinutes;
-
-  console.log(`Task updated: ${task.title}`);
-}
-
-
-function updateTaskPriority(id: string, priority: Priority): void {
-  const task = getTaskById(id);
-
-  if (!task) {
-    return;
-  }
-
-  task.priority = priority;
 }
 
 
@@ -131,12 +121,10 @@ function addSpentTime(id: string, minutes: number): void {
   const task = getTaskById(id);
 
   if (!task) {
-    console.log("Task not found");
     return;
   }
 
   if (!(Number.isFinite(minutes) && minutes > 0)) {
-    console.log("Added time must be greater than zero!");
     return;
   }
 
@@ -326,27 +314,6 @@ function createTaskCard(task: Task): HTMLLIElement {
   const actions = document.createElement("div");
   actions.classList.add("task-actions");
 
-  // -priority select-
-  const prioritySelect = document.createElement("select");
-  prioritySelect.setAttribute("aria-label", `Change priority for ${task.title}`);
-
-  const priorities: Priority[] = ["low", "medium", "high"];
-  priorities.forEach((priority) => {
-    const option = document.createElement("option");
-    option.value = priority;
-    option.textContent = getPriorityLabel(priority);
-    prioritySelect.append(option);
-  });
-
-  prioritySelect.value = task.priority;
-  prioritySelect.addEventListener("change", () => {
-    const newPriority = prioritySelect.value;
-    if (newPriority === "low" || newPriority === "medium" ||newPriority === "high") {
-      updateTaskPriority(task.id, newPriority);
-      renderApp();
-    }
-  });
-
   // -status select-
   const statusSelect = document.createElement("select");
   statusSelect.setAttribute("aria-label", `Change status for ${task.title}`);
@@ -379,19 +346,29 @@ function createTaskCard(task: Task): HTMLLIElement {
     renderApp();
   });
 
+  // -edit button-
+  const editButton = document.createElement("button");
+  editButton.type = "button";
+  editButton.textContent = "Edit";
+  editButton.classList.add("button");
+  editButton.setAttribute("aria-label", `Edit ${task.title}`);
+  editButton.addEventListener("click", () => {
+    openTaskForm(task);
+  });
+
   // -delete button-
   const deleteButton = document.createElement("button");
   deleteButton.type = "button";
   deleteButton.textContent = "Delete";
   deleteButton.classList.add("button", "button-danger");
   deleteButton.addEventListener("click", () => {
-    if (confirm(`Are you sure you want to delete ${task.title}?`)) {
+    if (confirm(`Are you sure you want to delete "${task.title}"?`)) {
       removeTask(task.id);
       renderApp();
     }
   });
 
-  actions.append(prioritySelect, statusSelect, addTimeButton, deleteButton);
+  actions.append(statusSelect, addTimeButton, editButton, deleteButton);
   taskCard.append(actions);
   
   return taskCard;
@@ -458,10 +435,74 @@ function resetFilters(): void {
 }
 
 
+function setElementText(selector: string, text: string): void {
+  const element = document.querySelector(selector);
+
+  if (element) {
+    element.textContent = text;
+  }
+}
+
+
 
 // ========================================
 // Rendering
 // ========================================
+
+function showFormError(message: string): void {
+  const errorElement = document.querySelector("#form-error");
+
+  if (errorElement) {
+    errorElement.textContent = message;
+  }
+}
+
+
+function openTaskForm(task?: Task): void {
+  const formSection = document.querySelector<HTMLElement>("#task-form-section");
+  const form = document.querySelector<HTMLFormElement>("#task-form");
+  const formHeading = document.querySelector("#form-heading");
+  const titleInput = document.querySelector<HTMLInputElement>("#task-title");
+  const descriptionInput = document.querySelector<HTMLTextAreaElement>("#task-description");
+  const priorityInput = document.querySelector<HTMLSelectElement>("#task-priority");
+  const estimatedMinutesInput = document.querySelector<HTMLInputElement>("#task-estimated-minutes");
+
+  if (!(formSection && form && formHeading && titleInput && descriptionInput && priorityInput && estimatedMinutesInput)) {
+    return;
+  }
+
+  form.reset();
+  showFormError("");
+
+  if (task) {
+    editingTaskId = task.id;
+    formHeading.textContent = "Edit task";
+
+    titleInput.value = task.title;
+    descriptionInput.value = task.description ?? "";
+    priorityInput.value = task.priority;
+    estimatedMinutesInput.valueAsNumber = task.estimatedMinutes;
+  } else {
+    editingTaskId = null;
+    formHeading.textContent = "New task";
+  }
+
+  formSection.hidden = false;
+}
+
+
+function closeTaskForm(): void {
+  const formSection = document.querySelector<HTMLElement>("#task-form-section");
+  const form = document.querySelector<HTMLFormElement>("#task-form");
+
+  if (formSection && form) {
+    form.reset();
+    showFormError("");
+    formSection.hidden = true;
+    editingTaskId = null;
+  }
+}
+
 
 function renderTasks(taskList: Task[] = tasks): void {
   const taskListElement = document.querySelector("#task-list");
@@ -480,21 +521,12 @@ function renderTasks(taskList: Task[] = tasks): void {
   taskListElement.replaceChildren();
 
   emptyState.hidden = taskList.length !== 0;
-  emptyState.textContent = tasks.length > 0 ? "No tasks match your search or filters." : "No tasks available.";
+  emptyState.textContent = getTaskCount() > 0 ? "No tasks match your search or filters." : "No tasks available.";
 
   taskList.forEach((task) => {
     const taskCard = createTaskCard(task);
     taskListElement.append(taskCard);
   })
-}
-
-
-function setElementText(selector: string, text: string): void {
-  const element = document.querySelector(selector);
-
-  if (element) {
-    element.textContent = text;
-  }
 }
 
 
@@ -540,13 +572,6 @@ function setElementListener<T extends HTMLInputElement | HTMLSelectElement>(sele
   }
 }
 
-function initializeEvents(): void {
-  setElementListener<HTMLInputElement>("#task-search", "input");
-  setElementListener<HTMLSelectElement>("#status-filter", "change");
-  setElementListener<HTMLSelectElement>("#priority-filter", "change");
-  setElementListener<HTMLSelectElement>("#sort-order", "change");
-}
-
 
 function initializeResetButton(): void {
   const resetButton = document.createElement("button");
@@ -561,6 +586,90 @@ function initializeResetButton(): void {
 
   const toolbar = document.querySelector(".toolbar");
   toolbar?.append(resetButton);
+}
+
+
+function initializeFormEvents(): void {
+  const newTaskButton = document.querySelector<HTMLButtonElement>("#new-task-button");
+  const formSection = document.querySelector<HTMLElement>("#task-form-section");
+  const form = document.querySelector<HTMLFormElement>("#task-form");
+  
+  const titleInput = document.querySelector<HTMLInputElement>("#task-title");
+  const descriptionInput = document.querySelector<HTMLTextAreaElement>("#task-description");
+  const priorityInput = document.querySelector<HTMLSelectElement>("#task-priority");
+  const estimatedMinutesInput = document.querySelector<HTMLInputElement>("#task-estimated-minutes");
+
+  const cancelTaskButton = document.querySelector<HTMLButtonElement>("#cancel-task-button");
+
+  if (newTaskButton && formSection) {
+    newTaskButton.disabled = false;
+    newTaskButton.addEventListener("click", () => {
+      openTaskForm();
+    });
+  }
+
+  if (cancelTaskButton) {
+    cancelTaskButton.addEventListener("click", closeTaskForm);
+  }
+
+  if (form && titleInput && descriptionInput && priorityInput && estimatedMinutesInput) {
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      // Clear previous error message
+      showFormError("");
+
+      // Read form values
+      const title = titleInput.value.trim();
+      const description = descriptionInput.value.trim();
+      const priority = priorityInput.value;
+      const estimatedMinutes = estimatedMinutesInput.valueAsNumber;
+
+      // Validate prority
+      if (!(priority === "low" || priority === "medium" || priority === "high")) {
+        showFormError("Invalid priority.");
+        return;
+      }
+
+      // Validate task
+      const validationError = validateTask(title, estimatedMinutes);
+      if (validationError !== null) {
+        showFormError(validationError);
+        return;
+      }
+
+      if (editingTaskId !== null) {
+        // Edit task
+        const editingTask = getTaskById(editingTaskId);
+        if (!editingTask) {
+          showFormError("Task not found.");
+          return;
+        }
+        updateTask(editingTaskId, title, priority, estimatedMinutes, description);
+      } else {
+        // Create task
+        const task = addTask(title, priority, estimatedMinutes, description);
+        if (!task) {
+          showFormError("Could not create task.")
+          return;
+        }
+      }
+
+      renderApp();
+      closeTaskForm();
+    });
+  }
+}
+
+
+function initializeEvents(): void {
+  setElementListener<HTMLInputElement>("#task-search", "input");
+  setElementListener<HTMLSelectElement>("#status-filter", "change");
+  setElementListener<HTMLSelectElement>("#priority-filter", "change");
+  setElementListener<HTMLSelectElement>("#sort-order", "change");
+
+  initializeResetButton();
+  initializeFormEvents();
 }
 
 
@@ -603,5 +712,4 @@ if (fourthTask) {
 
 
 initializeEvents();
-initializeResetButton();
 renderApp();
