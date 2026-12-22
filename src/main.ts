@@ -20,6 +20,14 @@ interface Task {
 }
 
 
+interface UserPreferences {
+  search: string;
+  status: string;
+  priority: string;
+  sort: string;
+}
+
+
 
 // ========================================
 // Data
@@ -31,11 +39,161 @@ const tasks: Task[] = [];
 let editingTaskId: string | null = null;
 
 
+const STORAGE_KEY = "task-tracker-tasks";
+const PREFERENCES_STORAGE_KEY = "task-tracker-preferences";
+const LAST_SAVED_STORAGE_KEY = "task-tracker-last-saved";
+
+
 
 // ========================================
 // Application logic
 // ========================================
 
+// Storage
+function saveTasks(): void {
+  try {
+    const stringifiedTasks = JSON.stringify(tasks);
+    localStorage.setItem(STORAGE_KEY, stringifiedTasks);
+    saveLastSaved();
+    loadLastSaved();
+  } catch (error) {
+    console.log("Could not save tasks: ", error);
+  }
+}
+
+
+function loadTasks(): Task[] {
+  try {
+    const savedTasks = localStorage.getItem(STORAGE_KEY);
+    
+    if (savedTasks === null) {
+      return [];
+    }
+
+    const parsedTasks: unknown =  JSON.parse(savedTasks);
+
+    if (!Array.isArray(parsedTasks)) {
+      throw new Error("Stored tasks must be an array");
+    }
+
+    return parsedTasks;
+
+  } catch (error) {
+    console.log("Could not load tasks: ", error);
+    return [];
+  }
+}
+
+
+function savePreferences(): void {
+  const searchInput = document.querySelector<HTMLInputElement>("#task-search");
+  const statusFilter = document.querySelector<HTMLSelectElement>("#status-filter");
+  const priorityFilter = document.querySelector<HTMLSelectElement>("#priority-filter");
+  const sortOrder = document.querySelector<HTMLSelectElement>("#sort-order");
+
+  const search = searchInput?.value ?? "";
+  const status = statusFilter?.value ?? "all";
+  const priority = priorityFilter?.value ?? "all";
+  const sort = sortOrder?.value ?? "default";
+  
+  const userPreferences: UserPreferences = {
+    search,
+    status,
+    priority,
+    sort
+  };
+
+  try {
+    const stringifiedPreferences = JSON.stringify(userPreferences);
+    localStorage.setItem(PREFERENCES_STORAGE_KEY, stringifiedPreferences);
+    saveLastSaved();
+    loadLastSaved();
+  } catch (error) {
+    console.log("Could not save preferences: ", error);
+  }
+}
+
+
+function loadPreferences(): void {
+  try {
+    const savedPreferences = localStorage.getItem(PREFERENCES_STORAGE_KEY);
+
+    if (savedPreferences === null) {
+      resetFilters();
+      return;
+    }
+
+    const parsedPreferences: unknown = JSON.parse(savedPreferences);
+
+    if (typeof parsedPreferences !== "object" || parsedPreferences === null || Array.isArray(parsedPreferences)) {
+      throw new Error("Invalid stored preferences");
+    }
+
+    // Update elements based on saved preferences
+    const userPreferences = parsedPreferences as UserPreferences;
+
+    const searchInput = document.querySelector<HTMLInputElement>("#task-search");
+    const statusFilter = document.querySelector<HTMLSelectElement>("#status-filter");
+    const priorityFilter = document.querySelector<HTMLSelectElement>("#priority-filter");
+    const sortOrder = document.querySelector<HTMLSelectElement>("#sort-order");
+
+    if (searchInput && statusFilter && priorityFilter && sortOrder) {
+      searchInput.value = userPreferences.search ?? "";
+      statusFilter.value = userPreferences.status ?? "all";
+      priorityFilter.value = userPreferences.priority ?? "all";
+      sortOrder.value = userPreferences.sort ?? "default";
+    }
+
+  } catch (error) {
+    console.log("Could not load preferences: ", error);
+    resetFilters();
+    return;
+  }
+}
+
+
+function saveLastSaved(): void {
+  const lastSaved = new Date().toISOString();
+  const formattedLastSaved = new Date(lastSaved).toLocaleString("sv-SE");
+
+  try {
+    localStorage.setItem(LAST_SAVED_STORAGE_KEY, formattedLastSaved);
+  } catch (error) {
+    console.log("Could not save last saved: ", error);
+  }
+}
+
+
+function loadLastSaved(): void {
+  let lastSavedElement = document.querySelector("#last-saved");
+
+  if (!lastSavedElement) {
+    // Element does not exist, create it
+    lastSavedElement = document.createElement("p");
+    lastSavedElement.id = "last-saved";
+
+    const mainContent = document.querySelector("#main-content");
+    mainContent?.append(lastSavedElement);
+  }
+
+  try {
+    const lastSaved = localStorage.getItem(LAST_SAVED_STORAGE_KEY);
+
+    if (lastSaved === null || typeof lastSaved !== "string") {
+      lastSavedElement.textContent = "No previous save date found";
+      return;
+    }
+
+    lastSavedElement.textContent = `Last saved: ${lastSaved}`;
+
+  } catch (error) {
+    console.log("Could not load last saved: ", error);
+    return;
+  }
+}
+
+
+// Tasks
 function validateTask(trimmedTitle: string, estimatedMinutes: number): string | null {
   if (trimmedTitle === "") {
     return "Task title cannot be empty.";
@@ -70,6 +228,7 @@ function addTask(title: string, priority: Priority, estimatedMinutes: number, de
   };
 
   tasks.push(task);
+  saveTasks();
   return task;
 }
 
@@ -103,6 +262,8 @@ function updateTask(id: string, title: string, priority: Priority, estimatedMinu
   task.description = description?.trim() || undefined;
   task.priority = priority;
   task.estimatedMinutes = estimatedMinutes;
+
+  saveTasks();
 }
 
 
@@ -114,6 +275,8 @@ function updateTaskStatus(id: string, status: TaskStatus): void {
   }
 
   task.status = status;
+
+  saveTasks();
 }
 
 
@@ -129,6 +292,8 @@ function addSpentTime(id: string, minutes: number): void {
   }
 
   task.spentMinutes += minutes;
+
+  saveTasks();
 }
 
 
@@ -141,6 +306,15 @@ function removeTask(id: string): void {
 
   const removedTask = tasks[index];
   tasks.splice(index, 1);
+
+  saveTasks();
+}
+
+
+function clearTasks(): void {
+  tasks.length = 0;
+  saveTasks();
+  renderApp();
 }
 
 
@@ -431,6 +605,7 @@ function resetFilters(): void {
     sortOrder.value = "default";
   }
   
+  savePreferences();
   renderApp();
 }
 
@@ -558,7 +733,6 @@ function renderApp(): void {
 }
 
 
-
 // ========================================
 // Event handling
 // ========================================
@@ -568,7 +742,10 @@ function setElementListener<T extends HTMLInputElement | HTMLSelectElement>(sele
 
   if (element) {
     element.disabled = false;
-    element.addEventListener(listener, renderApp);
+    element.addEventListener(listener, () => {
+      savePreferences();
+      renderApp();
+    });
   }
 }
 
@@ -586,6 +763,25 @@ function initializeResetButton(): void {
 
   const toolbar = document.querySelector(".toolbar");
   toolbar?.append(resetButton);
+}
+
+
+function initializeClearButton(): void {
+  const clearButton = document.createElement("button");
+  clearButton.type = "button";
+  clearButton.id = "clear-tasks";
+  clearButton.textContent = "Clear all tasks";
+  clearButton.classList.add("button", "button-danger");
+  clearButton.addEventListener("click", () => {
+    if (confirm("Are you sure you want to clear all tasks?")) {
+      clearTasks();
+      renderApp();
+    }
+  });
+
+  const toolbar = document.querySelector(".toolbar");
+  toolbar?.append(clearButton);
+
 }
 
 
@@ -669,6 +865,7 @@ function initializeEvents(): void {
   setElementListener<HTMLSelectElement>("#sort-order", "change");
 
   initializeResetButton();
+  initializeClearButton();
   initializeFormEvents();
 }
 
@@ -678,38 +875,9 @@ function initializeEvents(): void {
 // Application
 // ========================================
 
-const firstTask = addTask(
-    "Learn TypeScript",
-    "high",
-    60,
-    "Practice TypeScript fundamentals"
-);
-
-const secondTask = addTask(
-    "Practice modern CSS",
-    "high",
-    90,
-    "Practice Flexbox and Grid"
-);
-
-addTask("Learn Git", "low", 30);
-
-const fourthTask = addTask(
-    "Update portfolio",
-    "medium",
-    120,
-    "Add recent projects to portfolio"
-);
-
-if (secondTask) {
-    updateTaskStatus(secondTask.id, "in-progress");
-    addSpentTime(secondTask.id, 20);
-}
-
-if (fourthTask) {
-    updateTaskStatus(fourthTask.id, "completed");
-} 
-
+loadLastSaved();
+loadPreferences();
+tasks.push(...loadTasks());
 
 initializeEvents();
 renderApp();
