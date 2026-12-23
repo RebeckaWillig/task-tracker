@@ -1,6 +1,7 @@
-import { validateTask, addTask, updateTask, getTaskById, clearTasks } from "./tasks.js";
-import { savePreferences } from "./storage.js";
-import { openTaskForm, closeTaskForm, showFormError, getEditingTaskId, resetFilters, renderApp } from "./render.js";
+import { validateTask, addTask, updateTask, getTasks, getTaskById, clearTasks, initializeTasks } from "./tasks.js";
+import { savePreferences, saveTasks, loadTasks } from "./storage.js";
+import { displayFeedback, openTaskForm, closeTaskForm, showFormError, getEditingTaskId, resetFilters, renderApp } from "./render.js";
+import { fetchExampleTasks } from "./api.js";
 
 
 function setElementListener<T extends HTMLInputElement | HTMLSelectElement>(selector: string, listener: "input" | "change"): void {
@@ -48,6 +49,48 @@ function initializeClearButton(): void {
   const toolbar = document.querySelector(".toolbar");
   toolbar?.append(clearButton);
 
+}
+
+
+function initializeExampleTaskEvents(): void {
+  const exampleTasksButton = document.querySelector<HTMLButtonElement>("#load-example-tasks-button");
+
+  if (exampleTasksButton) {
+    exampleTasksButton.addEventListener("click", async () => {
+
+      if (getTasks().length > 0) {
+        displayFeedback("You already have tasks");
+        return;
+      }
+
+      try {
+        exampleTasksButton.disabled = true;
+        exampleTasksButton.textContent = "Loading...";
+        
+        const exampleTasks = await fetchExampleTasks();
+        
+        if (getTasks().length > 0) {
+          displayFeedback("You already have tasks");
+          return;
+        }
+
+        if (!saveTasks(exampleTasks)) {
+          throw new Error("Could not save example tasks");
+        }
+
+        initializeTasks(loadTasks());
+        renderApp();
+        displayFeedback("Example asks loaded successfully")
+
+      } catch (error) {
+        console.error(error);
+        displayFeedback("Could not load example tasks");
+      } finally {
+        exampleTasksButton.disabled = false;
+        exampleTasksButton.textContent = "Load example tasks";
+      }
+    });
+  }
 }
 
 
@@ -134,5 +177,6 @@ export function initializeEvents(): void {
 
   initializeResetButton();
   initializeClearButton();
+  initializeExampleTaskEvents();
   initializeFormEvents();
 }

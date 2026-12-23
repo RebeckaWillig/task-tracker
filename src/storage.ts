@@ -8,14 +8,16 @@ const PREFERENCES_STORAGE_KEY = "task-tracker-preferences";
 const LAST_SAVED_STORAGE_KEY = "task-tracker-last-saved";
 
 
-export function saveTasks(): void {
+export function saveTasks(tasks: Task[]): Boolean {
   try {
-    const stringifiedTasks = JSON.stringify(getTasks());
+    const stringifiedTasks = JSON.stringify(tasks);
     localStorage.setItem(STORAGE_KEY, stringifiedTasks);
     saveLastSaved();
     loadLastSaved();
+    return true;
   } catch (error) {
     console.log("Could not save tasks: ", error);
+    return false;
   }
 }
 

@@ -236,6 +236,26 @@ function setElementText(selector: string, text: string): void {
 }
 
 
+export function displayFeedback(message: string): void {
+  const feedbackMessage = document.querySelector<HTMLElement>("#feedback-message");
+  
+  if (feedbackMessage) {
+    feedbackMessage.textContent = message;
+    feedbackMessage.hidden = false;
+  }
+}
+
+
+function resetFeedback(): void {
+  const feedbackMessage = document.querySelector<HTMLElement>("#feedback-message");
+  
+  if (feedbackMessage) {
+    feedbackMessage.textContent = "";
+    feedbackMessage.hidden = true;
+  }
+}
+
+
 export function showFormError(message: string): void {
   const errorElement = document.querySelector("#form-error");
 
@@ -342,4 +362,5 @@ function renderStatistics(): void {
 export function renderApp(): void {
   renderTasks(getVisibleTasks());
   renderStatistics();
+  resetFeedback();
 }

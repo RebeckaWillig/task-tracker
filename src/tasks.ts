@@ -40,7 +40,7 @@ export function addTask(title: string, priority: Priority, estimatedMinutes: num
   };
 
   tasks.push(task);
-  saveTasks();
+  saveTasks(tasks);
   return task;
 }
 
@@ -75,7 +75,7 @@ export function updateTask(id: string, title: string, priority: Priority, estima
   task.priority = priority;
   task.estimatedMinutes = estimatedMinutes;
 
-  saveTasks();
+  saveTasks(tasks);
 }
 
 
@@ -88,7 +88,7 @@ export function updateTaskStatus(id: string, status: TaskStatus): void {
 
   task.status = status;
 
-  saveTasks();
+  saveTasks(tasks);
 }
 
 
@@ -105,7 +105,7 @@ export function addSpentTime(id: string, minutes: number): void {
 
   task.spentMinutes += minutes;
 
-  saveTasks();
+  saveTasks(tasks);
 }
 
 
@@ -119,7 +119,7 @@ export function removeTask(id: string): void {
   const removedTask = tasks[index];
   tasks.splice(index, 1);
 
-  saveTasks();
+  saveTasks(tasks);
 }
 
 
@@ -220,6 +220,6 @@ export function initializeTasks(initialTasks: Task[]): void {
 
 export function clearTasks(): void {
   getTasks().length = 0;
-  saveTasks();
+  saveTasks(tasks);
   renderApp();
 }
